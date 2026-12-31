@@ -74,6 +74,11 @@ wait_for_device "$eeprom"
 chmod 0444 "$eeprom"
 
 onie_platform=$(read_onie_platform)
+if [ -n "$onie_platform" ] && [ -f "/usr/share/sonic/device/$onie_platform/fw_env" ] &&
+   [ ! -e /etc/fw_env.config ] && [ ! -L /etc/fw_env.config ]; then
+    ln -s "/usr/share/sonic/device/$onie_platform/fw_env" /etc/fw_env.config || \
+        echo "CX204Y: cannot link /etc/fw_env.config; continuing" >&2
+fi
 if ! ports=$(resolve_ports "${1:-}" "$onie_platform"); then
     echo "CX204Y: cannot determine port count from machine.conf; set PORTS=24|48 in /etc/default/cx204y" >&2
     exit 1

@@ -1,3 +1,10 @@
+platform-modules-asterfusion-ac5x (2.0.3) resolute; urgency=medium
+
+  * Link /etc/fw_env.config from /usr/share/sonic/device/<onie_platform>/fw_env
+    when present and not already configured.
+
+ -- Sheldon Qi <sheldon.qi@canonical.com>  Thu, 31 Dec 2026 01:58:00 +0000
+
 platform-modules-asterfusion-ac5x (2.0.2) resolute; urgency=medium
 
   * Read onie_platform from machine.conf in cx204y-init and use
