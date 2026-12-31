@@ -38,7 +38,6 @@ Package: platform-modules-asterfusion-cx204y
 Architecture: arm64
 Depends: ${misc:Depends},
          kmod,
-         python3,
          asterfusion-ac5x-modules-7.0.0-1002-sonic (= ${binary:Version}),
          asterfusion-ac5x-dtb (= ${binary:Version})
 Conflicts: sonic-platform-asterfusion-x204y-48gt,

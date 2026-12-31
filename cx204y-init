@@ -14,43 +14,16 @@ wait_for_device() {
     return 1
 }
 
-detect_ports_from_eeprom() {
-    python3 - "$1" <<'EOF'
-import struct, sys
-
-with open(sys.argv[1], "rb") as fd:
-    hdr = fd.read(11)
-    if len(hdr) < 11 or hdr[:8] != b"TlvInfo\x00" or hdr[8] != 1:
-        sys.exit(1)
-    total_len = struct.unpack(">H", hdr[9:11])[0]
-    if total_len > 2048:
-        sys.exit(1)
-    body = fd.read(total_len)
-
-pos = 0
-end = len(body)
-vals = {}
-while pos + 2 <= end:
-    code, length = body[pos], body[pos + 1]
-    pos += 2
-    if pos + length > end:
-        break
-    if code in (0x21, 0x28):
-        vals[code] = body[pos:pos + length].decode("ascii", "ignore").lower()
-    pos += length
-    if code == 0xFE:
-        break
-
-for code in (0x21, 0x28):
-    val = vals.get(code, "")
-    if "24gt" in val:
-        print("24")
-        sys.exit(0)
-    if "48gt" in val:
-        print("48")
-        sys.exit(0)
-sys.exit(1)
-EOF
+read_onie_platform() {
+    for conf in /host/machine.conf /etc/machine.conf; do
+        if [ -r "$conf" ]; then
+            val=$(sed -n 's/^onie_platform=//p' "$conf" | tail -n 1 | tr -d "\"'")
+            if [ -n "$val" ]; then
+                printf '%s\n' "$val"
+                return 0
+            fi
+        fi
+    done
 }
 
 resolve_ports() {
@@ -66,7 +39,11 @@ resolve_ports() {
             return 0
         fi
     fi
-    detect_ports_from_eeprom "$eeprom"
+    case "${2:-}" in
+        *24gt*|*24GT*) printf '24\n' ;;
+        *48gt*|*48GT*) printf '48\n' ;;
+        *) return 1 ;;
+    esac
 }
 
 init_sfp_eeproms() {
@@ -96,8 +73,9 @@ done
 wait_for_device "$eeprom"
 chmod 0444 "$eeprom"
 
-if ! ports=$(resolve_ports "${1:-}"); then
-    echo "CX204Y: cannot determine port count from $eeprom; set PORTS=24|48 in /etc/default/cx204y" >&2
+onie_platform=$(read_onie_platform)
+if ! ports=$(resolve_ports "${1:-}" "$onie_platform"); then
+    echo "CX204Y: cannot determine port count from machine.conf; set PORTS=24|48 in /etc/default/cx204y" >&2
     exit 1
 fi
 case "$ports" in
@@ -124,6 +102,6 @@ if modprobe mpls-router 2>/dev/null && modprobe mpls-iptunnel 2>/dev/null; then
 fi
 
 if command -v sonic-cfggen >/dev/null 2>&1; then
-    platform=$(sonic-cfggen -H -v DEVICE_METADATA.localhost.platform)
+    platform=${onie_platform:-$(sonic-cfggen -H -v DEVICE_METADATA.localhost.platform)}
     pip3 install --no-index --no-deps "/usr/share/sonic/device/$platform/sonic_platform-1.0-py3-none-any.whl"
 fi
